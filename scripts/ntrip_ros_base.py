@@ -7,6 +7,7 @@ import importlib.util
 
 import rclpy
 from rclpy.node import Node
+from rclpy.qos_overriding_options import QoSOverridingOptions
 from std_msgs.msg import Header
 from nmea_msgs.msg import Sentence
 from sensor_msgs.msg import NavSatFix
@@ -75,7 +76,12 @@ class NTRIPRosBase(Node):
       self.get_logger().fatal('The RTCM package {} is not a valid option. Please choose between the following packages {}'.format(rtcm_message_package, ','.join([_MAVROS_MSGS_NAME, _RTCM_MSGS_NAME])))
 
     # Setup the RTCM publisher
-    self._rtcm_pub = self.create_publisher(self._rtcm_message_type, 'rtcm', 10)
+    self._rtcm_pub = self.create_publisher(
+      self._rtcm_message_type,
+      'rtcm',
+      10,
+      qos_overriding_options=QoSOverridingOptions.with_default_policies()
+    )
 
     # Initialize the client
     self._client = NTRIPBase(
@@ -97,8 +103,20 @@ class NTRIPRosBase(Node):
       self.get_logger().error('Unable to connect')
       return False
     # Setup our subscribers
-    self._nmea_sub = self.create_subscription(Sentence, 'nmea', self.subscribe_nmea, 10)
-    self._fix_sub = self.create_subscription(NavSatFix, 'fix', self.subscribe_fix, 10)
+    self._nmea_sub = self.create_subscription(
+      Sentence,
+      'nmea',
+      self.subscribe_nmea,
+      10,
+      qos_overriding_options=QoSOverridingOptions.with_default_policies()
+    )
+    self._fix_sub = self.create_subscription(
+      NavSatFix,
+      'fix',
+      self.subscribe_fix,
+      10,
+      qos_overriding_options=QoSOverridingOptions.with_default_policies()
+    )
 
     # Start the timer that will check for RTCM data
     self._rtcm_timer = self.create_timer(0.1, self.publish_rtcm)
@@ -117,7 +135,7 @@ class NTRIPRosBase(Node):
   def subscribe_nmea(self, nmea):
     # Just extract the NMEA from the message, and send it right to the server
     self._client.send_nmea(nmea.sentence)
-  
+
   def subscribe_fix(self, fix: NavSatFix):
     # Calculate the timestamp of the message
     timestamp_secs = fix.header.stamp.sec + fix.header.stamp.nanosec * 1e-9
@@ -136,7 +154,7 @@ class NTRIPRosBase(Node):
       nmea_lat_direction = "S"
     if fix.longitude < 0:
       nmea_lon_direction = "W"
-    
+
     # Convert the units of the latitude and longitude
     nmea_lat = NMEAParser.lat_dd_to_dmm(fix.latitude)
     nmea_lon = NMEAParser.lon_dd_to_dmm(fix.longitude)
